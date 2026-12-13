@@ -18,15 +18,20 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
-      - name: Restore optional persistent debug signing key
+      - name: Restore required persistent signing key
         env:
           SIGNING_KEY: ${{ secrets.OZGY_DEBUG_KEYSTORE_BASE64 }}
+        shell: bash
         run: |
-          if [ -n "$SIGNING_KEY" ]; then
-            mkdir -p "$HOME/.android"
-            printf '%s' "$SIGNING_KEY" | base64 --decode > "$HOME/.android/debug.keystore"
-            chmod 600 "$HOME/.android/debug.keystore"
+          set -euo pipefail
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "::error::Set OZGY_DEBUG_KEYSTORE_BASE64 to your existing signing key. Refusing to generate a temporary key that would break in-place updates."
+            exit 1
           fi
+          mkdir -p "$HOME/.android"
+          umask 077
+          printf '%s' "$SIGNING_KEY" | base64 --decode > "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey > /dev/null
       - name: Verify Kotlin sources
         run: test -n "$(find app/src/main -name '*.kt' -print -quit)"
       - run: gradle --no-daemon --console=plain testDebugUnitTest lintDebug assembleDebug

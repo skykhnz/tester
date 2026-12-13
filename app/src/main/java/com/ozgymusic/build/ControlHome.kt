@@ -9,6 +9,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -19,38 +22,37 @@ import java.net.URLEncoder
 
 @Composable fun ControlHome(vm: BuildViewModel, open: (String) -> Unit) {
     val s = vm.state
-    var health by remember(s.url,s.token,s.connected) { mutableStateOf("Not checked") }
-    var next by remember(s.url,s.token,s.connected) { mutableStateOf("Not checked") }
-    LaunchedEffect(s.url,s.token,s.connected,s.features) {
-        if (!s.connected) return@LaunchedEffect
-        while (true) {
-            val api = RemoteApi(s.url,s.token)
-            if ("website-health" in s.features) try {
-                val r = api.request("/website-health")
-                health = if (!r.isNull("error") || r.isNull("status")) "Check failed" else if (r.optInt("status") in 200..299) "HTTPS healthy" else "HTTP ${r.optInt("status")}"
-            } catch (e: CancellationException) { throw e } catch (_: Exception) { health = "Unavailable" }
-            if ("codex-scheduler" in s.features) try {
-                val rows = api.request("/codex-scheduler?summary=1")
-                next = rows.optString("next", "No upcoming task")
-            } catch (e: CancellationException) { throw e } catch (_: Exception) { next = "Unavailable" }
-            delay(60000)
+    val owner = LocalLifecycleOwner.current
+    var next by remember(s.url, s.token, s.connected) { mutableStateOf("Not checked") }
+    LaunchedEffect(owner, s.url, s.token, s.connected, s.features) {
+        if (!s.connected || "codex-scheduler" !in s.features) return@LaunchedEffect
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                try { next = RemoteApi(s.url, s.token).request("/codex-scheduler?summary=1").optString("next", "No upcoming task") }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { next = "Unavailable — open Codex to refresh" }
+                delay(30000)
+            }
         }
     }
     LazyTools {
-        Text("Overview", style = MaterialTheme.typography.headlineSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f)) { SectionCard("Build PC") { StatusPill(if(s.connected) "Online" else "Offline", if(s.connected) Lime else MaterialTheme.colorScheme.error); Text(if(s.active!=null || s.desktopBusy) "Busy" else if(s.connected) "Idle" else "Unavailable") } }
-            Column(Modifier.weight(1f)) { SectionCard("Website") { Text(health); TextButton(onClick={open("health")},enabled=s.connected) { Text("Details") } } }
-        }
+        Text("Home", style = MaterialTheme.typography.headlineSmall)
+        StatusPill(if (s.connected) "PC online" else "PC offline", if (s.connected) Lime else MaterialTheme.colorScheme.error)
         SectionCard("Current operation") {
-            s.active?.let { job -> Text(actionName(job.action)); TextButton(onClick={vm.viewJob(job.id)}) { Text("View progress") } } ?: Text(if(s.desktopBusy) "Desktop operation running" else if(s.connected) "No active operation" else "PC offline")
+            s.active?.let { job ->
+                Text(actionName(job.action))
+                TextButton(onClick = { vm.viewJob(job.id) }) { Text("View progress and logs") }
+            } ?: Text(if (s.desktopBusy) "Desktop operation running" else if (s.connected) "Ready for your next build" else "Connect to your PC in Settings")
         }
-        SectionCard("Quick actions") {
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { Button(onClick={vm.tab(BUILD_TAB)},modifier=Modifier.weight(1f)) { Text("Build") }; OutlinedButton(onClick={vm.tab(PUBLISH_TAB)},modifier=Modifier.weight(1f)) { Text("Publish") } }
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { OutlinedButton(onClick={vm.tab(LOGS_TAB)},modifier=Modifier.weight(1f)) { Text("Logs") }; OutlinedButton(onClick={open("files")},modifier=Modifier.weight(1f)) { Text("Files") } }
+        SectionCard("Next Codex continuation") {
+            Text(when { !s.connected -> "Connect to check scheduled tasks"; "codex-scheduler" !in s.features -> "Update the PC companion for scheduling"; else -> next })
+            Text("Scheduled time uses the Windows PC clock.", style = MaterialTheme.typography.bodySmall, color = Muted)
+            Button(onClick = { vm.tab(5) }, modifier = Modifier.fillMaxWidth()) { Text("Schedule / manage Codex") }
         }
-        SectionCard("Codex continuation") { Text(next); Button(onClick={vm.tab(5)},modifier=Modifier.fillMaxWidth()) { Text("Schedule / manage") } }
-        SectionCard("Recent activity") { s.history.take(3).forEach { job -> TextButton(onClick={vm.viewJob(job.id)}) { Text("${actionName(job.action)} · ${job.status}") } }; if(s.history.isEmpty()) Text("No recent operations") }
+        Text("Recent results", style = MaterialTheme.typography.titleMedium)
+        s.history.take(3).forEach { job -> TextButton(onClick = { vm.viewJob(job.id) }) { Text("${actionName(job.action)} · ${job.status}") } }
+        if (s.history.isEmpty()) Text("No recent operations", color = Muted)
+        TextButton(onClick = { open("history") }) { Text("All operations and logs") }
     }
 }
 

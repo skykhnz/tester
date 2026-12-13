@@ -1,21 +1,30 @@
-# Ozgy Build Studio v0.30 — Android-only GitHub source
+# Ozgy Build Studio v0.30 refined
 
-Use this archive for the public tester repository. The full archive contains the separately installed private PC companion. See RELEASE-0.30.md for the release and verification notes.
+Android-only source for the tester repository. The private PC companion is
+installed separately in the website workspace; it is not included here.
 
-Pull before copying the archive into your local repository (`D:\Desktop\new`):
+Home focuses on the current operation, next Codex continuation and recent results.
+Codex keeps its own primary tab, with upcoming tasks first, a separate scheduling
+form, saved drafts and automatic status refresh. Screenshots are allowed by default.
 
-```powershell
-git pull --rebase origin main
+See [REFINEMENTS.md](REFINEMENTS.md) for behavior and verification details and
+[RELEASE-0.30.md](RELEASE-0.30.md) for the companion installation requirements.
+
+## Build APK
+
+Push to main or manually run Build APK in GitHub Actions. The workflow runs Android
+unit tests, lint and the debug APK build, then uploads ozgy-build-apk and reports.
+
+The workflow requires the existing OZGY_DEBUG_KEYSTORE_BASE64 repository secret.
+It refuses to build with a new temporary key. See [SIGNING.md](SIGNING.md).
+Install future APKs over the existing app without uninstalling to retain pairing.
+An in-place update requires matching application ID and signing identity.
+
+For local builds, use Java 17, Gradle 8.9, Android SDK 35 and the same signing key:
+
+```text
+gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
 ```
 
-Extract this archive and copy its CONTENTS into that repository (including `.github` and `.gitignore`). After copying, run:
-
-```powershell
-if (Test-Path app/src/main/java/com/ozgymusic/build/AdvancedFiles.kt) { Remove-Item app/src/main/java/com/ozgymusic/build/AdvancedFiles.kt }
-git add -A -- app .github .gitignore build.gradle gradle.properties settings.gradle README.md RELEASE-0.30.md
-git status --short
-git commit -m "Ozgy Build Studio v0.30 - simplified UI and native Codex scheduler"
-git push
-```
-
-Check the GitHub Actions results. Do not use force push. Do not upload your pairing token, PC companion, live deployment endpoint, or signing keys. The APK signing key must match the existing installed APK for an in-place upgrade. See the full release notes.
+APK output: app/build/outputs/apk/debug/app-debug.apk.
+Never commit pairing tokens, signing keys, PC companion files or live-server code.
