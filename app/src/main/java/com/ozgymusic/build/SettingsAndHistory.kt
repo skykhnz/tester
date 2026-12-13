@@ -21,7 +21,7 @@ import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
 
-@Composable fun ColumnScope.SettingsScreen(vm: BuildViewModel, forget: () -> Unit, enableNotifications: () -> Unit, systemNotifications: () -> Unit, securitySettings: () -> Unit) {
+@Composable fun ColumnScope.SettingsScreen(vm: BuildViewModel, forget: () -> Unit, enableNotifications: () -> Unit, systemNotifications: () -> Unit, securitySettings: () -> Unit, protectScreens: Boolean, screenProtection: (Boolean) -> Unit) {
     val s = vm.state
     var visible by remember { mutableStateOf(false) }
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -80,8 +80,9 @@ import kotlinx.coroutines.launch
                 onValueChangeFinished = { refreshStore.saveRefreshInterval(interval) })
         }
         SectionCard("Session security") {
-            Text("Require device authentication after leaving the app. Screenshots are blocked.", color = Muted)
+            Text("Require device authentication after leaving the app.", color = Muted)
             TextButton(onClick = securitySettings) { Text("Enable / disable app lock") }
+            SwitchRow("Block screenshots", "Optional protection; off by default. Keep pairing tokens out of shared screenshots.", protectScreens, screenProtection)
         }
         if ("request-audit" in s.features) {
             var events by remember { mutableStateOf("") }
@@ -103,7 +104,7 @@ import kotlinx.coroutines.launch
             Text("1. Connect both devices to Tailscale.\n2. Keep the PC awake.\n3. Start START-MOBILE-SERVER.pyw on the PC.\n4. Check the HTTPS address and pairing token.", style = MaterialTheme.typography.bodyMedium)
             Text("Jobs continue on the PC when you close this app. Enable background monitoring above for completion alerts while a job is active.", color = Muted, style = MaterialTheme.typography.bodySmall)
         }
-        Text("Ozgy Build Studio · 0.29", color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(bottom = 18.dp))
+        Text("Ozgy Build Studio · 0.30", color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(bottom = 18.dp))
     }
 }
 

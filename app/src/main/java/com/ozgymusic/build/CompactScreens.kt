@@ -66,6 +66,8 @@ import org.json.JSONObject
         }
         OutlinedButton(onClick = readiness, enabled = s.connected && validSections(s.sections) && !s.checkingReady, modifier = Modifier.heightIn(min = 48.dp)) { Icon(Icons.Rounded.Checklist, null, Modifier.size(17.dp)); Spacer(Modifier.width(4.dp)); Text("Check") }
         }
+        if (s.connected && "stage3-tools" in s.features) Stage3Tools(vm)
+        if (s.connected && "build-queue" in s.features) BuildQueue(vm)
         Text("Local files only · nothing published", color = Muted, style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp))
     }
@@ -117,6 +119,7 @@ import org.json.JSONObject
             Text(when (mode) { 1 -> "Create ZIP"; 2 -> "Upload Archive"; else -> "Publish Changes" })
         }
         OutlinedButton(onClick = fullBuild, enabled = s.ready, modifier = Modifier.fillMaxWidth()) { Text("Build Entire Site & Publish…") }
+        DeploymentRecovery(vm)
         Spacer(Modifier.height(10.dp))
     }
 }

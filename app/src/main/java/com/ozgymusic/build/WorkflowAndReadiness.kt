@@ -14,18 +14,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable fun ColumnScope.WorkflowsScreen(vm: BuildViewModel, load: (SavedWorkflow) -> Unit) {
     val s = vm.state
-    var name by rememberSaveable { mutableStateOf("") }
-    var editing by rememberSaveable { mutableStateOf<String?>(null) }
-    val duplicate = s.workflows.any { it.id != editing && it.name.equals(name.trim(), true) }
-    if (s.error.isNotBlank()) TextButton(onClick = vm::clearError) { Text(s.error + " · Dismiss", color = MaterialTheme.colorScheme.error) }
-    Text("Workflows save build sections and Force Rewrite. Loading a workflow never starts or publishes anything.", color = Muted, style = MaterialTheme.typography.bodySmall)
-    OutlinedTextField(name, { name = it.take(40) }, singleLine = true, label = { Text("Workflow Name") }, modifier = Modifier.fillMaxWidth(), isError = duplicate)
-    if (editing == null) Text("Current: " + s.sections.joinToString { id -> buildSections.find { it.id == id }?.label ?: id } + if (s.force) " · Force Rewrite" else "", color = Muted, style = MaterialTheme.typography.labelSmall)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = { if (editing == null) vm.saveWorkflow(name) else vm.renameWorkflow(editing!!, name); name = ""; editing = null },
-            enabled = name.isNotBlank() && !duplicate && (editing != null || validSections(s.sections))) { Text(if (editing == null) "Save Current Selection" else "Rename") }
-        if (editing != null) TextButton(onClick = { name = ""; editing = null }) { Text("Cancel") }
-    }
+    Text("Load a saved build preset; nothing starts automatically.", color = Muted)
     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (s.workflows.isEmpty()) item { Text("No saved workflows yet.", color = Muted) }
         items(s.workflows, key = { it.id }) { row ->
@@ -33,8 +22,6 @@ import androidx.compose.ui.unit.dp
                 Column(Modifier.padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(row.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                        IconButton(onClick = { editing = row.id; name = row.name }) { Icon(Icons.Rounded.Edit, "Rename ${row.name}", Modifier.size(18.dp)) }
-                        IconButton(onClick = { vm.deleteWorkflow(row.id); if (editing == row.id) { editing = null; name = "" } }) { Icon(Icons.Rounded.DeleteOutline, "Delete ${row.name}", Modifier.size(18.dp)) }
                     }
                     Text(row.sections.joinToString { id -> buildSections.find { it.id == id }?.label ?: id } + if (row.force) " · Force Rewrite" else "", color = Muted, style = MaterialTheme.typography.labelSmall)
                 }

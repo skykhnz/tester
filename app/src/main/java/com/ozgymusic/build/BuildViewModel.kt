@@ -46,7 +46,7 @@ class BuildViewModel(application: Application) : AndroidViewModel(application) {
             connectionError = if (restored.isFailure) "Saved pairing cannot be decrypted. Pair this phone again." else "")
     }
     private fun update(change: (StudioState) -> StudioState) { state = change(state) }
-    fun tab(value: Int) { require(value in BUILD_TAB..4); update { it.copy(tab = value) } }
+    fun tab(value: Int) { require(value in BUILD_TAB..5); update { it.copy(tab = value) } }
     fun section(key: String) {
         val selected = toggleSection(state.sections, key)
         store.saveSections(selected); update { it.copy(sections = selected) }

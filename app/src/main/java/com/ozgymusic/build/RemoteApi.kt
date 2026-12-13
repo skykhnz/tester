@@ -27,7 +27,7 @@ class RemoteApi(private val base: String, private val token: String) {
         try {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 5000
-            connection.readTimeout = if (path.substringBefore('?') == "/compare-tree") 60000 else if (path.substringBefore('?') in listOf("/pc-status", "/pc-tasks", "/pc-discovery", "/pc-task-history", "/website-health")) 25000 else 10000
+            connection.readTimeout = if (path.substringBefore('?') in listOf("/compare-tree", "/codex-scheduler")) 60000 else if (path.substringBefore('?') in listOf("/pc-status", "/pc-tasks", "/pc-discovery", "/pc-task-history", "/website-health")) 25000 else 10000
             connection.setRequestProperty("Authorization", "Bearer $token")
             connection.setRequestProperty("Accept", "application/json")
             if (body != null) {

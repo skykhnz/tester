@@ -70,7 +70,7 @@ fun statusColor(status: String) = when (status) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun StudioApp(vm: BuildViewModel, copy: (String) -> Unit, save: (String) -> Unit, share: (String) -> Unit, open: (String) -> Unit,
-    enableNotifications: () -> Unit, systemNotifications: () -> Unit, securitySettings: () -> Unit) {
+    enableNotifications: () -> Unit, systemNotifications: () -> Unit, securitySettings: () -> Unit, protectScreens: Boolean, screenProtection: (Boolean) -> Unit) {
     val s = vm.state
     val owner = LocalLifecycleOwner.current
     val snack = remember { SnackbarHostState() }
@@ -104,9 +104,8 @@ fun statusColor(status: String) = when (status) {
         },
         bottomBar = {
             NavigationBar(containerColor = Panel, tonalElevation = 0.dp, modifier = Modifier.heightIn(min = 64.dp)) {
-                listOf("Build" to Icons.Rounded.Dashboard, "Publish" to Icons.Rounded.CloudUpload,
-                    "Maintenance" to Icons.Rounded.Build, "Logs" to Icons.Rounded.Terminal, "Home" to Icons.Rounded.Home).let { listOf(it[4],it[0],it[1],it[2],it[3]) }.forEachIndexed { index, (label, icon) ->
-                    val i = listOf(4,0,1,2,3)[index]
+                listOf("Home" to Icons.Rounded.Home, "Build" to Icons.Rounded.Build, "Publish" to Icons.Rounded.CloudUpload, "Codex" to Icons.Rounded.Terminal, "More" to Icons.Rounded.Menu).forEachIndexed { index, (label, icon) ->
+                    val i = listOf(4,0,1,5,2)[index]
                     NavigationBarItem(selected = s.tab == i, onClick = { vm.tab(i) },
                         icon = { Icon(icon, null, Modifier.size(21.dp)) }, label = { Text(label, style = MaterialTheme.typography.labelSmall) })
                 }
@@ -126,10 +125,11 @@ fun statusColor(status: String) = when (status) {
                 }
             }
             screenState.SaveableStateProvider(key = s.tab) { when (s.tab) {
-                4 -> ControlHome(vm)
+                4 -> ControlHome(vm) { auxiliary = it }
+                5 -> LazyTools { if (s.connected && "codex-scheduler" in s.features) CodexScheduler(vm) else Text("Connect and update the PC companion to use Codex scheduling.") }
                 BUILD_TAB -> CompactBuildScreen(vm, settings = { auxiliary = "settings" }, workflows = { auxiliary = "workflows" }, readiness = { auxiliary = "readiness"; vm.checkReadiness() })
                 PUBLISH_TAB -> PublishScreen(vm, confirm = { pendingPayload = it; operation = "publish-confirm" }, fullBuild = { operation = "build_deploy" })
-                MAINTENANCE_TAB -> MaintenanceScreen(vm, request = { operation = it }, history = { auxiliary = "history" }, workflows = { auxiliary = "workflows" }, open = open)
+                MAINTENANCE_TAB -> MoreScreen(vm) { auxiliary = it }
                 LOGS_TAB -> LogScreen(vm, parsed, copy, save, share, stop = { operation = "cancel" })
             } }
         }
@@ -138,12 +138,18 @@ fun statusColor(status: String) = when (status) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(.93f).imePadding().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(when (auxiliary) { "settings" -> "Settings"; "workflows" -> "Saved Workflows"; "readiness" -> "Ready Check"; else -> "Recent Operations" }, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                Text(when (auxiliary) { "settings" -> "Settings"; "workflows" -> "Saved Workflows"; "readiness" -> "Ready Check"; "files" -> "Files"; "health" -> "Website Health"; "pc" -> "PC Management"; "schedules" -> "Predefined Workflows"; "maintenance" -> "Maintenance"; "content" -> "Content Inventory"; else -> "Recent Operations" }, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 IconButton(onClick = { auxiliary = null }) { Icon(Icons.Rounded.Close, "Close") }
             }
-            if (auxiliary == "settings") SettingsScreen(vm, forget = { forget = true }, enableNotifications = enableNotifications, systemNotifications = systemNotifications, securitySettings = securitySettings)
+            if (auxiliary == "settings") SettingsScreen(vm, forget = { forget = true }, enableNotifications = enableNotifications, systemNotifications = systemNotifications, securitySettings = securitySettings, protectScreens = protectScreens, screenProtection = screenProtection)
             else if (auxiliary == "workflows") WorkflowsScreen(vm) { row -> vm.loadWorkflow(row); auxiliary = null; vm.tab(BUILD_TAB) }
             else if (auxiliary == "readiness") ReadinessScreen(vm)
+            else if (auxiliary == "files") FileBrowser(vm)
+            else if (auxiliary == "health") LazyTools { WebsiteHealth(vm) }
+            else if (auxiliary == "pc") LazyTools { PcManagement(vm) }
+            else if (auxiliary == "content") LazyTools { SiteContent(vm) }
+            else if (auxiliary == "schedules") LazyTools { if (s.connected && "workflow-scheduler" in s.features) WorkflowScheduler(vm) else Text("Connect to an updated PC companion.") }
+            else if (auxiliary == "maintenance") MaintenanceScreen(vm, request = { auxiliary = null; operation = it }, history = { auxiliary = "history" }, workflows = { auxiliary = "workflows" }, open = open)
             else HistoryScreen(vm, retry = { job -> pendingPayload = job.request; auxiliary = null; operation = "repeat" },
                 openLog = { id -> auxiliary = null; vm.viewJob(id) })
         }

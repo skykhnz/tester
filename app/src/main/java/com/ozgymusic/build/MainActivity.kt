@@ -35,6 +35,12 @@ class MainActivity : FragmentActivity() {
     private val security by lazy { getSharedPreferences("studio-security", MODE_PRIVATE) }
     private var locked by mutableStateOf(true)
     private var prompting = false
+    private var protectScreens by mutableStateOf(false)
+    private fun applyScreenProtection(enabled: Boolean) {
+        protectScreens = enabled
+        if (enabled) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
     private val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
     private fun authenticate(success: () -> Unit) {
         if (prompting) return
@@ -80,7 +86,7 @@ class MainActivity : FragmentActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        applyScreenProtection(security.getBoolean("protectScreens", false))
         locked = security.getBoolean("lock", false)
         enableEdgeToEdge()
         model = ViewModelProvider(this)[BuildViewModel::class.java]
@@ -109,7 +115,9 @@ class MainActivity : FragmentActivity() {
                     open = { url -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                         .onFailure { model.error("No browser is available.") } },
                     enableNotifications = ::enableNotifications, systemNotifications = ::openNotificationSettings,
-                    securitySettings = {
+                    protectScreens = protectScreens, screenProtection = { enabled ->
+                        security.edit().putBoolean("protectScreens", enabled).apply(); applyScreenProtection(enabled)
+                    }, securitySettings = {
                         val enabled = security.getBoolean("lock", false)
                         if (android.os.Build.VERSION.SDK_INT < 30 || BiometricManager.from(this).canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
                             model.error("App lock requires Android 11 or later and a configured device credential or strong biometric.")
