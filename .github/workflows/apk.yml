@@ -28,13 +28,25 @@ jobs:
             echo "::error::Set OZGY_DEBUG_KEYSTORE_BASE64 to your existing signing key. Refusing to generate a temporary key that would break in-place updates."
             exit 1
           fi
-          mkdir -p "$HOME/.android"
           umask 077
-          printf '%s' "$SIGNING_KEY" | base64 --decode > "$HOME/.android/debug.keystore"
-          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey > /dev/null
+          signing_file="$RUNNER_TEMP/ozgy-signing.keystore"
+          printf '%s' "$SIGNING_KEY" | base64 --decode > "$signing_file"
+          keytool -list -keystore "$signing_file" -storepass android -alias androiddebugkey > /dev/null
+          echo "OZGY_SIGNING_KEYSTORE=$signing_file" >> "$GITHUB_ENV"
       - name: Verify Kotlin sources
         run: test -n "$(find app/src/main -name '*.kt' -print -quit)"
       - run: gradle --no-daemon --console=plain testDebugUnitTest lintDebug assembleDebug
+      - name: Verify APK signing identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="$(keytool -exportcert -keystore "$OZGY_SIGNING_KEYSTORE" -storepass android -alias androiddebugkey | sha256sum | cut -d ' ' -f1)"
+          actual="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+          if [ "$expected" != "$actual" ]; then
+            echo "::error::APK signing certificate differs from the persistent key."
+            exit 1
+          fi
+          echo "APK signing certificate matches the persistent key: $actual"
       - uses: actions/upload-artifact@v4
         with:
           name: ozgy-build-apk

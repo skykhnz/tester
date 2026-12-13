@@ -1,6 +1,20 @@
 plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android'; id 'org.jetbrains.kotlin.plugin.compose' }
 android { namespace 'com.ozgymusic.build'; compileSdk 35
  defaultConfig { applicationId 'com.ozgymusic.build'; minSdk 26; targetSdk 35; versionCode 30; versionName '0.30' }
+ signingConfigs {
+  debug {
+   def persistentKey = System.getenv('OZGY_SIGNING_KEYSTORE')
+   if (System.getenv('CI') == 'true' && !persistentKey) {
+    throw new GradleException('OZGY_SIGNING_KEYSTORE is required in CI; temporary signing keys are forbidden.')
+   }
+   if (persistentKey) {
+    storeFile file(persistentKey)
+    storePassword 'android'
+    keyAlias 'androiddebugkey'
+    keyPassword 'android'
+   }
+  }
+ }
  buildFeatures { compose true }
  testOptions {
   unitTests.includeAndroidResources = true
